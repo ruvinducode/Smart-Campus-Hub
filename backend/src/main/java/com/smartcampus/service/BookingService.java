@@ -67,6 +67,32 @@ public interface BookingService {
     BookingResponseDTO cancelBooking(Long bookingId, Long userId);
 
     /**
+     * Edits an existing booking request.
+     * Only PENDING bookings can be edited. Validates resources and conflict detection.
+     * 
+     * @param bookingId the ID of the booking to edit
+     * @param dto the new booking request data
+     * @param userId the ID of the user requesting the edit
+     * @return the updated booking as a DTO
+     * @throws com.smartcampus.exception.BookingNotFoundException if booking not found
+     * @throws com.smartcampus.exception.ForbiddenException if user doesn't own the booking
+     * @throws com.smartcampus.exception.InvalidStatusException if booking is not PENDING
+     * @throws com.smartcampus.exception.ConflictException if time slot is already booked
+     */
+    BookingResponseDTO editBooking(Long bookingId, BookingRequestDTO dto, Long userId);
+
+    /**
+     * Permanently deletes a booking.
+     * Users can only delete their own bookings.
+     * 
+     * @param bookingId the ID of the booking to delete
+     * @param userId the ID of the user requesting deletion
+     * @throws com.smartcampus.exception.BookingNotFoundException if booking not found
+     * @throws com.smartcampus.exception.ForbiddenException if user doesn't own the booking
+     */
+    void deleteBooking(Long bookingId, Long userId);
+
+    /**
      * Retrieves paginated bookings for a specific user.
      * Results are ordered by creation date (newest first).
      * 

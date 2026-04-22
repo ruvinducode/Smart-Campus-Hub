@@ -159,7 +159,7 @@ const bookingService = {
    */
   cancelBooking: async (id) => {
     try {
-      await axios.delete(`${API_URL}/bookings/${id}`, {
+      await axios.patch(`${API_URL}/bookings/${id}/cancel`, {}, {
         headers: getAuthHeader(),
       });
     } catch (error) {
@@ -168,6 +168,52 @@ const bookingService = {
         window.location.href = '/login';
       }
       throw new Error(error.response?.data?.message || 'Failed to cancel booking');
+    }
+  },
+
+  /**
+   * Edits an existing pending booking. User edits own booking.
+   * @param {number} id - booking ID to edit
+   * @param {Object} data - updated booking data
+   * @returns {Promise} updated booking
+   */
+  editBooking: async (id, data) => {
+    try {
+      const response = await axios.put(`${API_URL}/bookings/${id}`, data, {
+        headers: {
+          ...getAuthHeader(),
+          'Content-Type': 'application/json',
+        },
+      });
+      return response.data;
+    } catch (error) {
+      if (error.response?.status === 401) {
+        localStorage.removeItem('token');
+        window.location.href = '/login';
+      }
+      if (error.response?.status === 409) {
+        throw new Error('This resource is already booked for that time. Please choose a different time or resource.');
+      }
+      throw new Error(error.response?.data?.message || 'Failed to edit booking');
+    }
+  },
+
+  /**
+   * Permanently deletes a booking. User deletes own booking.
+   * @param {number} id - booking ID to delete
+   * @returns {Promise}
+   */
+  deleteBooking: async (id) => {
+    try {
+      await axios.delete(`${API_URL}/bookings/${id}`, {
+        headers: getAuthHeader(),
+      });
+    } catch (error) {
+      if (error.response?.status === 401) {
+        localStorage.removeItem('token');
+        window.location.href = '/login';
+      }
+      throw new Error(error.response?.data?.message || 'Failed to delete booking');
     }
   },
 

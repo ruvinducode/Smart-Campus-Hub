@@ -32,8 +32,8 @@ const AssetDepreciationForm = ({ resourceId = null, onSuccess, onCancel }) => {
   const loadResources = async () => {
     try {
       // Fetch resources without depreciation configured
-      const response = await resourceService.getAllResources(null, null, null, null, 0, 100);
-      const resourcesWithoutDepreciation = response.data.content.filter(r => r.purchaseCost);
+      const response = await resourceService.getAllResources({}, 0, 100);
+      const resourcesWithoutDepreciation = response.content.filter(r => r.purchaseCost);
       setResources(resourcesWithoutDepreciation);
     } catch (error) {
       console.error('Error loading resources:', error);

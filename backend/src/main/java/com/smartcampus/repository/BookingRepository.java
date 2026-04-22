@@ -48,6 +48,27 @@ public interface BookingRepository extends JpaRepository<Booking, Long>, JpaSpec
                             @Param("endTime") LocalTime endTime);
 
     /**
+     * Checks if a booking conflict exists, excluding a specific booking ID.
+     * Used when approving/updating bookings to avoid checking against the booking itself.
+     * 
+     * @param resourceId the resource being booked
+     * @param date the date of the booking
+     * @param startTime the start time of the proposed booking
+     * @param endTime the end time of the proposed booking
+     * @param excludeBookingId the booking ID to exclude from the check (typically the booking being approved)
+     * @return true if a conflict exists (excluding the specified booking), false otherwise
+     */
+    @Query("SELECT COUNT(b) > 0 FROM Booking b WHERE b.resource.id = :resourceId " +
+           "AND b.date = :date AND b.status IN ('PENDING', 'APPROVED') " +
+           "AND b.startTime < :endTime AND b.endTime > :startTime " +
+           "AND b.id != :excludeBookingId")
+    boolean existsConflict(@Param("resourceId") Long resourceId,
+                            @Param("date") LocalDate date,
+                            @Param("startTime") LocalTime startTime,
+                            @Param("endTime") LocalTime endTime,
+                            @Param("excludeBookingId") Long excludeBookingId);
+
+    /**
      * Finds all bookings for a specific user.
      * Results are ordered by createdAt descending (newest first).
      */

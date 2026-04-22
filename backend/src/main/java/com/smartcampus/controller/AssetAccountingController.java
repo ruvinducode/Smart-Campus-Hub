@@ -19,10 +19,10 @@ import org.springframework.web.bind.annotation.*;
  * All endpoints are admin-only via @PreAuthorize("hasRole('ADMIN')").
  * Provides full CRUD and reporting operations for asset depreciation.
  * 
- * Base path: /admin/assets
+ * Base path: /api/admin/assets
  */
 @RestController
-@RequestMapping("/admin/assets")
+@RequestMapping("/api/admin/assets")
 @RequiredArgsConstructor
 @Slf4j
 public class AssetAccountingController {

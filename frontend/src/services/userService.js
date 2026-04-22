@@ -13,7 +13,9 @@ const userService = {
     params.append('size', size);
     
     if (filters.role) params.append('role', filters.role);
-    if (filters.enabled !== undefined) params.append('enabled', filters.enabled);
+    if (filters.enabled !== undefined && filters.enabled !== null) {
+      params.append('enabled', filters.enabled);
+    }
     
     const response = await apiClient.get(`/admin/users?${params.toString()}`);
     return response.data;
@@ -40,6 +42,14 @@ const userService = {
    */
   updateUserStatus: async (id, enabled) => {
     const response = await apiClient.patch(`/admin/users/${id}/status`, { enabled });
+    return response.data;
+  },
+
+  /**
+   * Updates a user's details (admin only).
+   */
+  updateUserDetails: async (id, data) => {
+    const response = await apiClient.put(`/admin/users/${id}`, data);
     return response.data;
   },
 
