@@ -1,0 +1,4 @@
+@echo off
+cd backend
+mvn spring-boot:run -Dspring-boot.run.profiles=dev
+pause

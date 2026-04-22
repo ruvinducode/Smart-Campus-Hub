@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import useBookings from '../hooks/useBookings';
 import BookingStatusBadge from '../components/bookings/BookingStatusBadge';
 import BookingFilters from '../components/bookings/BookingFilters';
@@ -8,15 +9,29 @@ import resourceService from '../services/resourceService';
 
 /**
  * AdminBookingsPage Component - Admin view for managing all bookings.
- * Provides filtering, approval/rejection actions, and pagination.
  */
 const AdminBookingsPage = () => {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const userIdFromUrl = searchParams.get('userId');
+
   const [resources, setResources] = useState([]);
   const [loadingResources, setLoadingResources] = useState(true);
-  const [filters, setFilters] = useState({ status: '', resourceId: '', date: '' });
+  const [filters, setFilters] = useState({ 
+    status: '', 
+    resourceId: '', 
+    date: '',
+    userId: userIdFromUrl || '' 
+  });
   const [rejectingBooking, setRejectingBooking] = useState(null);
   const [processingId, setProcessingId] = useState(null);
   const [actionError, setActionError] = useState(null);
+
+  // Sync filters if URL changes
+  useEffect(() => {
+    if (userIdFromUrl !== filters.userId) {
+      setFilters(prev => ({ ...prev, userId: userIdFromUrl || '' }));
+    }
+  }, [userIdFromUrl]);
 
   const {
     bookings,
@@ -103,7 +118,19 @@ const AdminBookingsPage = () => {
         {/* Header */}
         <div className="mb-8">
           <h1 className="text-3xl font-bold text-gray-900">Manage Bookings</h1>
-          <p className="mt-2 text-gray-600">Review and manage all booking requests</p>
+          <p className="mt-2 text-gray-600">
+            {filters.userId 
+              ? `Viewing all bookings for User #${filters.userId}` 
+              : 'Review and manage all booking requests'}
+          </p>
+          {filters.userId && (
+            <button
+              onClick={() => setSearchParams({})}
+              className="mt-2 text-sm text-blue-600 hover:text-blue-800 font-medium"
+            >
+              ← Back to all bookings
+            </button>
+          )}
         </div>
 
         {/* Action Error */}

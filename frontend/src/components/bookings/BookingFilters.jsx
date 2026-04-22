@@ -26,10 +26,10 @@ const BookingFilters = ({ onFilterChange, currentFilters, resources = [] }) => {
    * Clears all filters.
    */
   const handleClear = () => {
-    onFilterChange({ status: '', resourceId: '', date: '' });
+    onFilterChange({ status: '', resourceId: '', date: '', userId: '' });
   };
 
-  const hasActiveFilters = currentFilters.status || currentFilters.resourceId || currentFilters.date;
+  const hasActiveFilters = currentFilters.status || currentFilters.resourceId || currentFilters.date || currentFilters.userId;
 
   return (
     <div className="bg-white rounded-lg shadow p-4 mb-6">
@@ -76,6 +76,19 @@ const BookingFilters = ({ onFilterChange, currentFilters, resources = [] }) => {
             type="date"
             name="date"
             value={currentFilters.date || ''}
+            onChange={handleChange}
+            className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+          />
+        </div>
+
+        {/* User ID Filter */}
+        <div className="flex-1 min-w-[120px]">
+          <label className="block text-sm font-medium text-gray-700 mb-1">User ID</label>
+          <input
+            type="number"
+            name="userId"
+            placeholder="User ID..."
+            value={currentFilters.userId || ''}
             onChange={handleChange}
             className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
           />

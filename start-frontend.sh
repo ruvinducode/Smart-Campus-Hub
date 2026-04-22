@@ -1,3 +1,3 @@
 #!/bin/bash
-cd "/Users/ruvi/Desktop/Spring boot/frontend"
+cd "$(dirname "$0")/frontend"
 npm start

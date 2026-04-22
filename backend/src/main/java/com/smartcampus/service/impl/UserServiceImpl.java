@@ -39,9 +39,16 @@ public class UserServiceImpl implements UserService {
         if (existingUser.isPresent()) {
             User user = existingUser.get();
             // Update name and picture if they changed
-            if (!user.getName().equals(name) || !user.getProfilePicture().equals(picture)) {
+            boolean changed = false;
+            if (name != null && !name.equals(user.getName())) {
                 user.setName(name);
+                changed = true;
+            }
+            if (picture != null && !picture.equals(user.getProfilePicture())) {
                 user.setProfilePicture(picture);
+                changed = true;
+            }
+            if (changed) {
                 userRepository.save(user);
             }
             return user;

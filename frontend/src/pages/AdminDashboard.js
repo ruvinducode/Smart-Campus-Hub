@@ -570,7 +570,7 @@ const AdminDashboard = () => {
             >
               <List size={20} /> Manage Resources
             </button>
-            <button onClick={() => navigate('/bookings')} style={{
+            <button onClick={() => navigate('/admin/bookings')} style={{
               display: 'flex', alignItems: 'center', gap: '12px', padding: '16px 20px',
               borderRadius: '14px', border: '2px solid #e2e8f0',
               background: 'white', color: '#475569', fontSize: '14px', fontWeight: 600, cursor: 'pointer',
@@ -585,7 +585,7 @@ const AdminDashboard = () => {
               e.currentTarget.style.color = '#475569';
             }}
             >
-              <Calendar size={20} /> View Bookings
+              <Calendar size={20} /> Manage Resource Bookings
             </button>
             <button onClick={() => navigate('/tickets')} style={{
               display: 'flex', alignItems: 'center', gap: '12px', padding: '16px 20px',

@@ -254,6 +254,12 @@ const AdminUsersPage = () => {
                             >
                               Change Role
                             </button>
+                            <a
+                              href={`/admin/bookings?userId=${user.id}`}
+                              className="text-sm text-purple-600 hover:text-purple-900"
+                            >
+                              View Bookings
+                            </a>
                             <button
                               onClick={() => handleStatusToggle(user)}
                               className="text-sm text-gray-600 hover:text-gray-900"
