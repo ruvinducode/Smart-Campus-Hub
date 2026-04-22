@@ -148,6 +148,38 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
+    public UserResponseDTO updateUserDetails(Long userId, com.smartcampus.dto.AdminUserUpdateDTO dto, Long adminId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new UserNotFoundException(userId));
+
+        UserRole newRole;
+        try {
+            newRole = UserRole.valueOf(dto.getRole().toUpperCase());
+        } catch (IllegalArgumentException e) {
+            throw new BadRequestException("Invalid role: " + dto.getRole());
+        }
+
+        // Prevent admin from changing their own role to something else
+        if (userId.equals(adminId) && !user.getRole().equals(newRole)) {
+            throw new BadRequestException("You cannot change your own role");
+        }
+
+        user.setName(dto.getName());
+        user.setEmail(dto.getEmail());
+        
+        boolean roleChanged = !user.getRole().equals(newRole);
+        user.setRole(newRole);
+
+        User updated = userRepository.save(user);
+        
+        if (roleChanged) {
+            notificationService.notifyOnUserRoleChanged(updated);
+        }
+        
+        return mapToDTO(updated);
+    }
+
+    @Override
     public UserResponseDTO updateOwnProfile(Long userId, UserProfileUpdateDTO dto) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new UserNotFoundException(userId));

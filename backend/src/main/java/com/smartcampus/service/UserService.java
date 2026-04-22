@@ -40,6 +40,11 @@ public interface UserService {
     UserResponseDTO updateUserStatus(Long userId, UserStatusUpdateDTO dto, Long adminId);
 
     /**
+     * Updates a user's details (name, email, role) from the admin panel.
+     */
+    UserResponseDTO updateUserDetails(Long userId, com.smartcampus.dto.AdminUserUpdateDTO dto, Long adminId);
+
+    /**
      * Updates the current user's own profile.
      */
     UserResponseDTO updateOwnProfile(Long userId, UserProfileUpdateDTO dto);

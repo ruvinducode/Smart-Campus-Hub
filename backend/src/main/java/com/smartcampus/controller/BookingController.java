@@ -138,11 +138,36 @@ public class BookingController {
      * Only PENDING or APPROVED bookings can be cancelled.
      * Returns 204 No Content on success.
      */
-    @DeleteMapping("/bookings/{id}")
+    @PatchMapping("/bookings/{id}/cancel")
     @PreAuthorize("hasRole('USER') or hasRole('ADMIN')")
     public ResponseEntity<Void> cancelBooking(@PathVariable Long id) {
         Long userId = getCurrentUserId();
         bookingService.cancelBooking(id, userId);
+        return ResponseEntity.noContent().build();
+    }
+
+    /**
+     * Edits an existing booking. Users can only edit their own PENDING bookings.
+     */
+    @PutMapping("/bookings/{id}")
+    @PreAuthorize("hasRole('USER') or hasRole('ADMIN')")
+    public ResponseEntity<BookingResponseDTO> editBooking(
+            @PathVariable Long id,
+            @Valid @RequestBody BookingRequestDTO dto) {
+        Long userId = getCurrentUserId();
+        BookingResponseDTO updated = bookingService.editBooking(id, dto, userId);
+        return ResponseEntity.ok(updated);
+    }
+
+    /**
+     * Permanently deletes a booking. Users can only delete their own bookings.
+     * Returns 204 No Content on success.
+     */
+    @DeleteMapping("/bookings/{id}")
+    @PreAuthorize("hasRole('USER') or hasRole('ADMIN')")
+    public ResponseEntity<Void> deleteBooking(@PathVariable Long id) {
+        Long userId = getCurrentUserId();
+        bookingService.deleteBooking(id, userId);
         return ResponseEntity.noContent().build();
     }
 

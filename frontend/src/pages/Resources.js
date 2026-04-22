@@ -130,80 +130,9 @@ const Resources = () => {
   };
 
   useEffect(() => {
-    // Check if using demo token
-    const token = localStorage.getItem('token');
-    if (token && token.startsWith('demo-token-')) {
-      // Use mock data for demo mode
-      setMockResources();
-    } else {
-      fetchResources();
-    }
+    // Always fetch real data from API (not demo/mock data)
+    fetchResources();
   }, []);
-
-  const setMockResources = () => {
-    setLoading(true);
-    // Simulate API delay
-    setTimeout(() => {
-      const mockResources = [
-        {
-          id: 1,
-          name: 'Main Lecture Hall A',
-          type: 'LECTURE_HALL',
-          location: 'Building A, Floor 1',
-          capacity: 200,
-          status: 'ACTIVE',
-          description: 'Large lecture hall with projector and audio system'
-        },
-        {
-          id: 2,
-          name: 'Computer Lab 1',
-          type: 'LAB',
-          location: 'Building B, Floor 2',
-          capacity: 40,
-          status: 'ACTIVE',
-          description: 'Computer lab with 40 workstations'
-        },
-        {
-          id: 3,
-          name: 'Meeting Room 101',
-          type: 'MEETING_ROOM',
-          location: 'Building A, Floor 3',
-          capacity: 20,
-          status: 'ACTIVE',
-          description: 'Conference room with video conferencing'
-        },
-        {
-          id: 4,
-          name: 'Physics Lab',
-          type: 'LAB',
-          location: 'Building C, Floor 1',
-          capacity: 30,
-          status: 'UNAVAILABLE',
-          description: 'Specialized physics equipment lab'
-        },
-        {
-          id: 5,
-          name: 'Projector Equipment',
-          type: 'EQUIPMENT',
-          location: 'Storage Room',
-          capacity: 1,
-          status: 'ACTIVE',
-          description: 'Portable 4K projector'
-        },
-        {
-          id: 6,
-          name: 'Lecture Hall B',
-          type: 'LECTURE_HALL',
-          location: 'Building A, Floor 2',
-          capacity: 150,
-          status: 'ACTIVE',
-          description: 'Medium-sized lecture hall'
-        }
-      ];
-      setResources(mockResources);
-      setLoading(false);
-    }, 500);
-  };
 
   const fetchResources = async () => {
     try {

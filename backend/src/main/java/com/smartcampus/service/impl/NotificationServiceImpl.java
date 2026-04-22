@@ -43,6 +43,10 @@ public class NotificationServiceImpl implements NotificationService {
     private final UserRepository userRepository;
     private static final DateTimeFormatter BOOKING_DATE = DateTimeFormatter.ofPattern("yyyy-MM-dd");
 
+    @org.springframework.beans.factory.annotation.Autowired
+    @org.springframework.context.annotation.Lazy
+    private NotificationService self;
+
     public NotificationServiceImpl(NotificationRepository notificationRepository,
                                     UserRepository userRepository) {
         this.notificationRepository = notificationRepository;
@@ -60,12 +64,17 @@ public class NotificationServiceImpl implements NotificationService {
             }
 
             User recipient = recipientOpt.get();
+            
+            String safeMessage = dto.getMessage();
+            if (safeMessage != null && safeMessage.length() > 500) {
+                safeMessage = safeMessage.substring(0, 497) + "...";
+            }
 
             Notification notification = Notification.builder()
                     .recipient(recipient)
                     .type(dto.getType())
                     .title(dto.getTitle())
-                    .message(dto.getMessage())
+                    .message(safeMessage)
                     .referenceId(dto.getReferenceId())
                     .referenceType(dto.getReferenceType())
                     .read(false)
@@ -79,6 +88,7 @@ public class NotificationServiceImpl implements NotificationService {
     }
 
     @Override
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void notifyBookingApproved(Long bookingId, Long userId, String resourceName, String date) {
         NotificationCreateDTO dto = NotificationCreateDTO.builder()
                 .recipientId(userId)
@@ -88,10 +98,11 @@ public class NotificationServiceImpl implements NotificationService {
                 .referenceId(bookingId)
                 .referenceType("BOOKING")
                 .build();
-        createNotification(dto);
+        self.createNotification(dto);
     }
 
     @Override
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void notifyBookingRejected(Long bookingId, Long userId, String resourceName, String date, String reason) {
         NotificationCreateDTO dto = NotificationCreateDTO.builder()
                 .recipientId(userId)
@@ -101,10 +112,11 @@ public class NotificationServiceImpl implements NotificationService {
                 .referenceId(bookingId)
                 .referenceType("BOOKING")
                 .build();
-        createNotification(dto);
+        self.createNotification(dto);
     }
 
     @Override
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void notifyBookingCancelled(Long bookingId, Long userId, String resourceName) {
         NotificationCreateDTO dto = NotificationCreateDTO.builder()
                 .recipientId(userId)
@@ -114,10 +126,11 @@ public class NotificationServiceImpl implements NotificationService {
                 .referenceId(bookingId)
                 .referenceType("BOOKING")
                 .build();
-        createNotification(dto);
+        self.createNotification(dto);
     }
 
     @Override
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void notifyBookingAdminReply(Long bookingId, Long userId, String resourceName, String date, String message) {
         String preview = message.length() > 200 ? message.substring(0, 197) + "…" : message;
         NotificationCreateDTO dto = NotificationCreateDTO.builder()
@@ -128,7 +141,7 @@ public class NotificationServiceImpl implements NotificationService {
                 .referenceId(bookingId)
                 .referenceType("BOOKING")
                 .build();
-        createNotification(dto);
+        self.createNotification(dto);
     }
 
     @Override
@@ -149,16 +162,17 @@ public class NotificationServiceImpl implements NotificationService {
                 .referenceId(ticketId)
                 .referenceType("TICKET")
                 .build();
-        createNotification(dto);
+        self.createNotification(dto);
     }
 
     @Override
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void notifyOnBookingCreated(Booking booking) {
         String dateStr = booking.getDate().format(BOOKING_DATE);
         String resName = booking.getResource().getName();
         Long bid = booking.getId();
 
-        createNotification(NotificationCreateDTO.builder()
+        self.createNotification(NotificationCreateDTO.builder()
                 .recipientId(booking.getUser().getId())
                 .type(NotificationType.BOOKING_SUBMITTED)
                 .title("Booking request submitted")
@@ -170,7 +184,7 @@ public class NotificationServiceImpl implements NotificationService {
         String adminMsg = booking.getUser().getName() + " requested " + resName + " on " + dateStr + ".";
         for (User admin : userRepository.findByRole(UserRole.ADMIN)) {
             if (Boolean.TRUE.equals(admin.getEnabled())) {
-                createNotification(NotificationCreateDTO.builder()
+                self.createNotification(NotificationCreateDTO.builder()
                         .recipientId(admin.getId())
                         .type(NotificationType.ADMIN_NEW_BOOKING)
                         .title("New booking to review")
@@ -183,6 +197,7 @@ public class NotificationServiceImpl implements NotificationService {
     }
 
     @Override
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void notifyOnBookingCancelledByUser(Booking booking) {
         String dateStr = booking.getDate().format(BOOKING_DATE);
         String resName = booking.getResource().getName();
@@ -190,7 +205,7 @@ public class NotificationServiceImpl implements NotificationService {
         String msg = booking.getUser().getName() + " cancelled a booking for " + resName + " on " + dateStr + ".";
         for (User admin : userRepository.findByRole(UserRole.ADMIN)) {
             if (Boolean.TRUE.equals(admin.getEnabled())) {
-                createNotification(NotificationCreateDTO.builder()
+                self.createNotification(NotificationCreateDTO.builder()
                         .recipientId(admin.getId())
                         .type(NotificationType.ADMIN_BOOKING_CANCELLED)
                         .title("Booking cancelled by user")
@@ -208,7 +223,7 @@ public class NotificationServiceImpl implements NotificationService {
         Long tid = ticket.getId();
         String title = ticket.getTitle();
 
-        createNotification(NotificationCreateDTO.builder()
+        self.createNotification(NotificationCreateDTO.builder()
                 .recipientId(ticket.getReportedBy().getId())
                 .type(NotificationType.TICKET_SUBMITTED)
                 .title("Ticket submitted")
@@ -221,7 +236,7 @@ public class NotificationServiceImpl implements NotificationService {
         for (User admin : userRepository.findByRole(UserRole.ADMIN)) {
             if (Boolean.TRUE.equals(admin.getEnabled())
                     && !admin.getId().equals(ticket.getReportedBy().getId())) {
-                createNotification(NotificationCreateDTO.builder()
+                self.createNotification(NotificationCreateDTO.builder()
                         .recipientId(admin.getId())
                         .type(NotificationType.ADMIN_NEW_TICKET)
                         .title("New support ticket")
@@ -234,7 +249,7 @@ public class NotificationServiceImpl implements NotificationService {
         for (User tech : userRepository.findByRole(UserRole.TECHNICIAN)) {
             if (Boolean.TRUE.equals(tech.getEnabled())
                     && !tech.getId().equals(ticket.getReportedBy().getId())) {
-                createNotification(NotificationCreateDTO.builder()
+                self.createNotification(NotificationCreateDTO.builder()
                         .recipientId(tech.getId())
                         .type(NotificationType.ADMIN_NEW_TICKET)
                         .title("New support ticket")
@@ -263,7 +278,7 @@ public class NotificationServiceImpl implements NotificationService {
 
         Long reporterId = ticket.getReportedBy().getId();
         if (!reporterId.equals(technician.getId())) {
-            createNotification(NotificationCreateDTO.builder()
+            self.createNotification(NotificationCreateDTO.builder()
                     .recipientId(reporterId)
                     .type(NotificationType.TICKET_ASSIGNMENT_UPDATE)
                     .title("Technician assigned")
@@ -282,7 +297,7 @@ public class NotificationServiceImpl implements NotificationService {
         String suffix = deletedByAdmin ? " by an administrator." : ".";
         String msg = "Your ticket \"" + title + "\" was deleted" + suffix;
 
-        createNotification(NotificationCreateDTO.builder()
+        self.createNotification(NotificationCreateDTO.builder()
                 .recipientId(ticket.getReportedBy().getId())
                 .type(NotificationType.TICKET_DELETED)
                 .title("Ticket deleted")
@@ -293,7 +308,7 @@ public class NotificationServiceImpl implements NotificationService {
 
         if (ticket.getAssignedTo() != null
                 && !ticket.getAssignedTo().getId().equals(ticket.getReportedBy().getId())) {
-            createNotification(NotificationCreateDTO.builder()
+            self.createNotification(NotificationCreateDTO.builder()
                     .recipientId(ticket.getAssignedTo().getId())
                     .type(NotificationType.TICKET_DELETED)
                     .title("Ticket deleted")
@@ -318,7 +333,7 @@ public class NotificationServiceImpl implements NotificationService {
                             for (User u : userRepository.findByRole(role)) {
                                 if (Boolean.TRUE.equals(u.getEnabled())) {
                                     try {
-                                        createNotification(NotificationCreateDTO.builder()
+                                        self.createNotification(NotificationCreateDTO.builder()
                                                 .recipientId(u.getId())
                                                 .type(NotificationType.RESOURCE_CATALOG_CHANGED)
                                                 .title("Resources updated")
@@ -346,7 +361,7 @@ public class NotificationServiceImpl implements NotificationService {
 
     @Override
     public void notifyOnProfileUpdated(User user) {
-        createNotification(NotificationCreateDTO.builder()
+        self.createNotification(NotificationCreateDTO.builder()
                 .recipientId(user.getId())
                 .type(NotificationType.PROFILE_UPDATED)
                 .title("Profile updated")
@@ -358,7 +373,7 @@ public class NotificationServiceImpl implements NotificationService {
 
     @Override
     public void notifyOnUserRoleChanged(User user) {
-        createNotification(NotificationCreateDTO.builder()
+        self.createNotification(NotificationCreateDTO.builder()
                 .recipientId(user.getId())
                 .type(NotificationType.ACCOUNT_UPDATED)
                 .title("Account role changed")
@@ -371,7 +386,7 @@ public class NotificationServiceImpl implements NotificationService {
     @Override
     public void notifyOnUserEnabledChanged(User user) {
         String state = Boolean.TRUE.equals(user.getEnabled()) ? "enabled" : "disabled";
-        createNotification(NotificationCreateDTO.builder()
+        self.createNotification(NotificationCreateDTO.builder()
                 .recipientId(user.getId())
                 .type(NotificationType.ACCOUNT_UPDATED)
                 .title("Account " + state)
@@ -383,7 +398,7 @@ public class NotificationServiceImpl implements NotificationService {
 
     @Override
     public void notifyOnUserSoftDeleted(User targetUser) {
-        createNotification(NotificationCreateDTO.builder()
+        self.createNotification(NotificationCreateDTO.builder()
                 .recipientId(targetUser.getId())
                 .type(NotificationType.ACCOUNT_UPDATED)
                 .title("Account deactivated")
@@ -423,7 +438,7 @@ public class NotificationServiceImpl implements NotificationService {
                 .referenceId(ticketId)
                 .referenceType("TICKET")
                 .build();
-        createNotification(dto);
+        self.createNotification(dto);
     }
 
     @Override
@@ -437,7 +452,7 @@ public class NotificationServiceImpl implements NotificationService {
                 .referenceId(ticketId)
                 .referenceType("TICKET")
                 .build();
-        createNotification(dto);
+        self.createNotification(dto);
     }
 
     @Override

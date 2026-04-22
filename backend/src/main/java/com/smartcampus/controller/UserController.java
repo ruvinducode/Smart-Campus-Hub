@@ -108,6 +108,20 @@ public class UserController {
     }
 
     /**
+     * PUT /api/admin/users/{id}
+     * Updates a user's details (admin only).
+     */
+    @PutMapping("/admin/users/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<UserResponseDTO> updateUserDetails(
+            @PathVariable Long id,
+            @Valid @RequestBody com.smartcampus.dto.AdminUserUpdateDTO dto) {
+        Long adminId = getCurrentUserId();
+        UserResponseDTO updated = userService.updateUserDetails(id, dto, adminId);
+        return ResponseEntity.ok(updated);
+    }
+
+    /**
      * DELETE /api/admin/users/{id}
      * Soft deletes a user by disabling them (admin only).
      */

@@ -36,11 +36,7 @@ public interface AssetDepreciationRepository extends JpaRepository<AssetDeprecia
      * Find all assets needing attention (WARNING or CRITICAL status).
      * JPQL query for custom filtering.
      */
-    @Query("""
-        SELECT ad FROM AssetDepreciation ad 
-        WHERE ad.maintenanceStatus IN ('WARNING', 'CRITICAL')
-        ORDER BY ad.maintenanceStatus DESC, ad.currentValue ASC
-        """)
+    @Query("SELECT ad FROM AssetDepreciation ad WHERE ad.maintenanceStatus IN ('WARNING', 'CRITICAL') ORDER BY ad.currentValue ASC")
     Page<AssetDepreciation> findAssetsNeedingAttention(Pageable pageable);
 
     /**
@@ -52,11 +48,7 @@ public interface AssetDepreciationRepository extends JpaRepository<AssetDeprecia
      * Find all critical assets (requiring immediate replacement).
      * These are typically marked in resource status as MAINTENANCE_REQUIRED.
      */
-    @Query("""
-        SELECT ad FROM AssetDepreciation ad 
-        WHERE ad.maintenanceStatus = 'CRITICAL'
-        ORDER BY ad.currentValue ASC
-        """)
+    @Query("SELECT ad FROM AssetDepreciation ad WHERE ad.maintenanceStatus = 'CRITICAL' ORDER BY ad.currentValue ASC")
     Page<AssetDepreciation> findCriticalAssets(Pageable pageable);
 
     /**

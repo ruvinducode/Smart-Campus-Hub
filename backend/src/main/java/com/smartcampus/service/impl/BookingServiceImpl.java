@@ -117,7 +117,14 @@ public class BookingServiceImpl implements BookingService {
                 .build();
 
         Booking saved = bookingRepository.save(booking);
-        notificationService.notifyOnBookingCreated(saved);
+        
+        // Send notification - wrapped in try-catch to prevent notification failure from affecting booking creation
+        try {
+            notificationService.notifyOnBookingCreated(saved);
+        } catch (Exception e) {
+            System.err.println("Failed to notify on booking creation: " + e.getMessage());
+            // Don't re-throw - notification failure should not fail the booking creation
+        }
 
         return mapToDTO(saved);
     }
@@ -134,24 +141,37 @@ public class BookingServiceImpl implements BookingService {
 
         // CRITICAL: Re-run conflict check before approval
         // Another booking may have been approved while this was pending
+        // Exclude this booking ID to avoid false positive (booking checking against itself)
         boolean hasConflict = bookingRepository.existsConflict(
                 booking.getResource().getId(),
                 booking.getDate(),
                 booking.getStartTime(),
-                booking.getEndTime());
+                booking.getEndTime(),
+                bookingId);
 
         if (hasConflict) {
+            System.err.println("DEBUG: Conflict found for approval - BookingId: " + bookingId + 
+                    ", Resource: " + booking.getResource().getName() + 
+                    ", Date: " + booking.getDate() + 
+                    ", Time: " + booking.getStartTime() + " - " + booking.getEndTime() +
+                    ", ResourceId: " + booking.getResource().getId());
             throw new ConflictException("Cannot approve — a conflicting booking already exists for this resource and time slot");
         }
 
         booking.setStatus(BookingStatus.APPROVED);
         Booking updated = bookingRepository.save(booking);
 
-        notificationService.notifyBookingApproved(
-                updated.getId(),
-                updated.getUser().getId(),
-                updated.getResource().getName(),
-                updated.getDate().format(dateFormatter));
+        // Send notification - wrapped in try-catch to prevent notification failure from affecting approval
+        try {
+            notificationService.notifyBookingApproved(
+                    updated.getId(),
+                    updated.getUser().getId(),
+                    updated.getResource().getName(),
+                    updated.getDate().format(dateFormatter));
+        } catch (Exception e) {
+            System.err.println("Failed to notify booking approval: " + e.getMessage());
+            // Don't re-throw - notification failure should not fail the booking approval
+        }
 
         return mapToDTO(updated);
     }
@@ -170,12 +190,18 @@ public class BookingServiceImpl implements BookingService {
         booking.setRejectionReason(reason);
         Booking updated = bookingRepository.save(booking);
 
-        notificationService.notifyBookingRejected(
-                updated.getId(),
-                updated.getUser().getId(),
-                updated.getResource().getName(),
-                updated.getDate().format(dateFormatter),
-                reason);
+        // Send notification - wrapped in try-catch to prevent notification failure from affecting rejection
+        try {
+            notificationService.notifyBookingRejected(
+                    updated.getId(),
+                    updated.getUser().getId(),
+                    updated.getResource().getName(),
+                    updated.getDate().format(dateFormatter),
+                    reason);
+        } catch (Exception e) {
+            System.err.println("Failed to notify booking rejection: " + e.getMessage());
+            // Don't re-throw - notification failure should not fail the booking rejection
+        }
 
         return mapToDTO(updated);
     }
@@ -198,12 +224,18 @@ public class BookingServiceImpl implements BookingService {
         booking.setAdminMessage(trimmed);
         Booking updated = bookingRepository.save(booking);
 
-        notificationService.notifyBookingAdminReply(
-                updated.getId(),
-                updated.getUser().getId(),
-                updated.getResource().getName(),
-                updated.getDate().format(dateFormatter),
-                trimmed);
+        // Send notification - wrapped in try-catch to prevent notification failure from affecting admin reply
+        try {
+            notificationService.notifyBookingAdminReply(
+                    updated.getId(),
+                    updated.getUser().getId(),
+                    updated.getResource().getName(),
+                    updated.getDate().format(dateFormatter),
+                    trimmed);
+        } catch (Exception e) {
+            System.err.println("Failed to notify booking admin reply: " + e.getMessage());
+            // Don't re-throw - notification failure should not fail the admin reply
+        }
 
         return mapToDTO(updated);
     }
@@ -226,13 +258,103 @@ public class BookingServiceImpl implements BookingService {
         booking.setStatus(BookingStatus.CANCELLED);
         Booking updated = bookingRepository.save(booking);
 
-        notificationService.notifyBookingCancelled(
-                updated.getId(),
-                updated.getUser().getId(),
-                updated.getResource().getName());
-        notificationService.notifyOnBookingCancelledByUser(updated);
+        // Send notifications - wrapped in try-catch to prevent notification failures from affecting booking cancellation
+        try {
+            notificationService.notifyBookingCancelled(
+                    updated.getId(),
+                    updated.getUser().getId(),
+                    updated.getResource().getName());
+        } catch (Exception e) {
+            System.err.println("Failed to notify user of booking cancellation: " + e.getMessage());
+            // Don't re-throw - notification failure should not fail the booking cancellation
+        }
+
+        try {
+            notificationService.notifyOnBookingCancelledByUser(updated);
+        } catch (Exception e) {
+            System.err.println("Failed to notify admins of booking cancellation by user: " + e.getMessage());
+            // Don't re-throw - notification failure should not fail the booking cancellation
+        }
 
         return mapToDTO(updated);
+    }
+
+    @Override
+    public BookingResponseDTO editBooking(Long bookingId, BookingRequestDTO dto, Long userId) {
+        Booking booking = bookingRepository.findById(bookingId)
+                .orElseThrow(() -> new BookingNotFoundException(bookingId));
+
+        // Verify ownership
+        if (!booking.getUser().getId().equals(userId)) {
+            throw new ForbiddenException("You can only edit your own bookings");
+        }
+
+        // Validate booking can be edited (must be PENDING)
+        if (booking.getStatus() != BookingStatus.PENDING) {
+            throw new InvalidStatusException("Only pending bookings can be edited");
+        }
+
+        // Validate resource exists and is active
+        Resource resource = resourceRepository.findById(dto.getResourceId())
+                .orElseThrow(() -> new ResourceNotFoundException("Resource not found with id: " + dto.getResourceId()));
+
+        if (resource.getStatus() != ResourceStatus.ACTIVE) {
+            throw new ConflictException("Resource is currently out of service and cannot be booked");
+        }
+
+        // Parse and validate dates
+        LocalDate bookingDate = LocalDate.parse(dto.getDate(), dateFormatter);
+        if (bookingDate.isBefore(LocalDate.now())) {
+            throw new ConflictException("Booking date cannot be in the past");
+        }
+
+        // Parse times and validate
+        LocalTime startTime = LocalTime.parse(dto.getStartTime(), timeFormatter);
+        LocalTime endTime = LocalTime.parse(dto.getEndTime(), timeFormatter);
+
+        if (!endTime.isAfter(startTime)) {
+            throw new ConflictException("End time must be after start time");
+        }
+
+        // Validate time is within resource availability window
+        if (startTime.isBefore(resource.getAvailabilityStart()) || 
+            endTime.isAfter(resource.getAvailabilityEnd())) {
+            throw new ConflictException("Booking time must be within resource availability hours (" + 
+                resource.getAvailabilityStart() + " - " + resource.getAvailabilityEnd() + ")");
+        }
+
+        // Conflict detection using overlap formula (excluding this booking's ID)
+        boolean hasConflict = bookingRepository.existsConflict(
+                dto.getResourceId(), bookingDate, startTime, endTime, bookingId);
+
+        if (hasConflict) {
+            throw new ConflictException("Resource is already booked for this time slot");
+        }
+
+        // Update fields
+        booking.setResource(resource);
+        booking.setDate(bookingDate);
+        booking.setStartTime(startTime);
+        booking.setEndTime(endTime);
+        booking.setPurpose(dto.getPurpose());
+        booking.setExpectedAttendees(dto.getExpectedAttendees());
+
+        Booking updated = bookingRepository.save(booking);
+
+        return mapToDTO(updated);
+    }
+
+    @Override
+    public void deleteBooking(Long bookingId, Long userId) {
+        Booking booking = bookingRepository.findById(bookingId)
+                .orElseThrow(() -> new BookingNotFoundException(bookingId));
+
+        // Verify ownership
+        if (!booking.getUser().getId().equals(userId)) {
+            throw new ForbiddenException("You can only delete your own bookings");
+        }
+
+        bookingRepository.delete(booking);
     }
 
     @Override
