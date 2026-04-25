@@ -150,12 +150,14 @@ function TicketStaffReplyModal({ ticket, isOpen, onClose, onSent }) {
 }
 
 /**
- * Admin dashboard: pending bookings & recent tickets with actions, plus analytics charts.
+ * Admin dashboard: all bookings, pending bookings & recent tickets with actions, plus analytics charts.
  */
 const AdminDashboardPage = () => {
   const [analytics, setAnalytics] = useState(null);
   const [pendingBookings, setPendingBookings] = useState([]);
   const [pendingBookingTotal, setPendingBookingTotal] = useState(0);
+  const [allBookings, setAllBookings] = useState([]);
+  const [allBookingsTotal, setAllBookingsTotal] = useState(0);
   const [tickets, setTickets] = useState([]);
   const [loading, setLoading] = useState(true);
   const [opsLoading, setOpsLoading] = useState(false);
@@ -183,13 +185,18 @@ const AdminDashboardPage = () => {
     if (!silent) setOpsLoading(true);
     setActionError(null);
     try {
-      const [pendingPage, ticketPage] = await Promise.all([
+      const [pendingPage, allBookingsPage, ticketPage] = await Promise.all([
         bookingService.getAllBookings({ status: 'PENDING' }, 0, 8),
+        bookingService.getAllBookings({}, 0, 10),
         ticketService.getAllTickets({}, 0, 12),
       ]);
       setPendingBookings(pendingPage.content || []);
       setPendingBookingTotal(
         typeof pendingPage.totalElements === 'number' ? pendingPage.totalElements : (pendingPage.content || []).length
+      );
+      setAllBookings(allBookingsPage.content || []);
+      setAllBookingsTotal(
+        typeof allBookingsPage.totalElements === 'number' ? allBookingsPage.totalElements : (allBookingsPage.content || []).length
       );
       setTickets(sortTicketsForDashboard(ticketPage.content || []));
     } catch (e) {
@@ -280,9 +287,9 @@ const AdminDashboardPage = () => {
           <div className="flex gap-2">
             <Link
               to="/admin/bookings"
-              className="px-4 py-2 bg-white border border-gray-300 rounded-lg text-sm font-medium text-gray-800 hover:bg-gray-50"
+              className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700"
             >
-              All bookings
+              Manage Resources
             </Link>
             <Link
               to="/admin/tickets"
@@ -291,6 +298,18 @@ const AdminDashboardPage = () => {
               All tickets
             </Link>
           </div>
+        </div>
+
+        {/* Quick Access Card */}
+        <div className="mb-8 bg-gradient-to-r from-blue-600 to-blue-700 rounded-lg shadow-lg p-6 text-white">
+          <h2 className="text-xl font-bold mb-2">📚 Manage All Resource Bookings</h2>
+          <p className="text-blue-100 mb-4">View, edit, delete, and manage all user resource bookings in one place</p>
+          <Link
+            to="/admin/bookings"
+            className="inline-block px-6 py-2 bg-white text-blue-600 font-semibold rounded-lg hover:bg-blue-50 transition"
+          >
+            → Go to Manage Resources
+          </Link>
         </div>
 
         {error && (
@@ -312,11 +331,16 @@ const AdminDashboardPage = () => {
         )}
 
         {/* Summary */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
           <div className="bg-white rounded-lg shadow p-6 border-l-4 border-amber-500">
             <p className="text-sm font-medium text-gray-500">Pending booking requests</p>
             <p className="text-3xl font-bold text-gray-900 mt-1">{pendingBookingTotal}</p>
             <p className="text-xs text-gray-400 mt-2">Approve, reject, or message the requester</p>
+          </div>
+          <div className="bg-white rounded-lg shadow p-6 border-l-4 border-blue-500">
+            <p className="text-sm font-medium text-gray-500">Total bookings from users</p>
+            <p className="text-3xl font-bold text-gray-900 mt-1">{allBookingsTotal}</p>
+            <p className="text-xs text-gray-400 mt-2">All statuses - view, edit, delete</p>
           </div>
           <div className="bg-white rounded-lg shadow p-6 border-l-4 border-indigo-500">
             <p className="text-sm font-medium text-gray-500">Resources (catalogue)</p>
@@ -397,6 +421,59 @@ const AdminDashboardPage = () => {
                         >
                           Reply
                         </button>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        {/* All Bookings */}
+        <div className="bg-white rounded-lg shadow overflow-hidden mb-8">
+          <div className="px-6 py-4 border-b border-gray-200 flex justify-between items-center">
+            <h2 className="text-lg font-semibold text-gray-900">All resource bookings ({allBookingsTotal})</h2>
+            <Link
+              to="/admin/bookings"
+              className="text-sm text-indigo-600 hover:underline font-medium"
+            >
+              View all →
+            </Link>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="min-w-full divide-y divide-gray-200">
+              <thead className="bg-gray-50">
+                <tr>
+                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">ID</th>
+                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">User</th>
+                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Resource</th>
+                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Date</th>
+                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-200">
+                {allBookings.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="px-4 py-10 text-center text-gray-500 text-sm">
+                      No bookings found.
+                    </td>
+                  </tr>
+                ) : (
+                  allBookings.map((b) => (
+                    <tr key={b.id} className="hover:bg-gray-50">
+                      <td className="px-4 py-3 text-sm text-gray-900">#{b.id}</td>
+                      <td className="px-4 py-3 text-sm text-gray-900">{b.userName}</td>
+                      <td className="px-4 py-3 text-sm">
+                        <div className="text-gray-900">{b.resourceName}</div>
+                        <div className="text-xs text-gray-500">{b.resourceLocation}</div>
+                      </td>
+                      <td className="px-4 py-3 text-sm text-gray-700">
+                        {b.date}
+                        <div className="text-xs text-gray-500">{formatTime(b.startTime, b.endTime)}</div>
+                      </td>
+                      <td className="px-4 py-3">
+                        <BookingStatusBadge status={b.status} />
                       </td>
                     </tr>
                   ))

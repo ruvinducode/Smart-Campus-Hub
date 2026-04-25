@@ -307,7 +307,7 @@ const Navbar = () => {
                         }}
                         onClick={() => setIsAdminMenuOpen(false)}
                       >
-                        Manage Bookings
+                        Manage Resources
                       </Link>
                       <Link
                         to="/admin/tickets"

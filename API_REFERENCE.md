@@ -534,3 +534,4 @@ curl -X DELETE http://localhost:8080/admin/assets/1/depreciation \
 **API Version**: 1.0
 **Last Updated**: April 18, 2026
 **Authentication**: Bearer Token (admin role required)
+j
