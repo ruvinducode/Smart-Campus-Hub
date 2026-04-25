@@ -8,8 +8,8 @@ import bookingService from '../services/bookingService';
 import resourceService from '../services/resourceService';
 
 /**
- * AdminBookingsPage Component - Admin view for managing all bookings.
- * Provides filtering, approval/rejection actions, and pagination.
+ * AdminBookingsPage Component - Admin view for managing all resource bookings.
+ * Provides filtering, approval/rejection actions, edit, delete, and pagination.
  */
 const AdminBookingsPage = () => {
   const [resources, setResources] = useState([]);
@@ -17,7 +17,9 @@ const AdminBookingsPage = () => {
   const [filters, setFilters] = useState({ status: '', resourceId: '', date: '' });
   const [rejectingBooking, setRejectingBooking] = useState(null);
   const [replyBooking, setReplyBooking] = useState(null);
+  const [editingBooking, setEditingBooking] = useState(null);
   const [processingId, setProcessingId] = useState(null);
+  const [deletingId, setDeletingId] = useState(null);
   const [actionError, setActionError] = useState(null);
 
   const {
@@ -95,6 +97,25 @@ const AdminBookingsPage = () => {
   };
 
   /**
+   * Handles delete booking with confirmation.
+   */
+  const handleDelete = async (bookingId) => {
+    if (!window.confirm('Are you sure you want to delete this booking?')) {
+      return;
+    }
+    setDeletingId(bookingId);
+    setActionError(null);
+    try {
+      await bookingService.cancelBooking(bookingId);
+      refresh();
+      setDeletingId(null);
+    } catch (err) {
+      setActionError(err.message);
+      setDeletingId(null);
+    }
+  };
+
+  /**
    * Formats time range for display.
    */
   const formatTimeRange = (start, end) => `${start} - ${end}`;
@@ -104,8 +125,8 @@ const AdminBookingsPage = () => {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Header */}
         <div className="mb-8">
-          <h1 className="text-3xl font-bold text-gray-900">Manage Bookings</h1>
-          <p className="mt-2 text-gray-600">Review and manage all booking requests</p>
+          <h1 className="text-3xl font-bold text-gray-900">Manage Resources</h1>
+          <p className="mt-2 text-gray-600">View all resource bookings and manage requests</p>
         </div>
 
         {/* Action Error */}
@@ -229,26 +250,31 @@ const AdminBookingsPage = () => {
                           )}
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                          {booking.status === 'PENDING' && (
-                            <div className="flex flex-wrap gap-2">
-                              <button
-                                onClick={() => handleApprove(booking.id)}
-                                disabled={processingId === booking.id}
-                                className={`px-3 py-1 rounded text-sm ${
-                                  processingId === booking.id
-                                    ? 'bg-green-200 text-green-700 cursor-not-allowed'
-                                    : 'bg-green-600 text-white hover:bg-green-700'
-                                }`}
-                              >
-                                {processingId === booking.id ? 'Processing...' : 'Approve'}
-                              </button>
-                              <button
-                                onClick={() => handleRejectClick(booking)}
-                                disabled={processingId === booking.id}
-                                className="px-3 py-1 rounded text-sm bg-red-600 text-white hover:bg-red-700"
-                              >
-                                Reject
-                              </button>
+                          <div className="flex flex-wrap gap-2">
+                            {booking.status === 'PENDING' && (
+                              <>
+                                <button
+                                  onClick={() => handleApprove(booking.id)}
+                                  disabled={processingId === booking.id}
+                                  className={`px-3 py-1 rounded text-sm ${
+                                    processingId === booking.id
+                                      ? 'bg-green-200 text-green-700 cursor-not-allowed'
+                                      : 'bg-green-600 text-white hover:bg-green-700'
+                                  }`}
+                                >
+                                  {processingId === booking.id ? 'Processing...' : 'Approve'}
+                                </button>
+                                <button
+                                  onClick={() => handleRejectClick(booking)}
+                                  disabled={processingId === booking.id}
+                                  className="px-3 py-1 rounded text-sm bg-red-600 text-white hover:bg-red-700"
+                                >
+                                  Reject
+                                </button>
+                              </>
+                            )}
+                            
+                            {(booking.status === 'PENDING' || booking.status === 'APPROVED') && (
                               <button
                                 type="button"
                                 onClick={() => setReplyBooking(booking)}
@@ -256,20 +282,29 @@ const AdminBookingsPage = () => {
                               >
                                 Reply
                               </button>
-                            </div>
-                          )}
-                          {booking.status === 'APPROVED' && (
+                            )}
+
+                            {/* Edit Button - Available for all bookings */}
                             <button
-                              type="button"
-                              onClick={() => setReplyBooking(booking)}
-                              className="px-3 py-1 rounded text-sm bg-indigo-600 text-white hover:bg-indigo-700"
+                              onClick={() => setEditingBooking(booking)}
+                              className="px-3 py-1 rounded text-sm bg-blue-600 text-white hover:bg-blue-700"
                             >
-                              Reply
+                              Edit
                             </button>
-                          )}
-                          {booking.status !== 'PENDING' && booking.status !== 'APPROVED' && (
-                            <span className="text-gray-400 text-sm">—</span>
-                          )}
+
+                            {/* Delete Button - Available for all bookings */}
+                            <button
+                              onClick={() => handleDelete(booking.id)}
+                              disabled={deletingId === booking.id}
+                              className={`px-3 py-1 rounded text-sm ${
+                                deletingId === booking.id
+                                  ? 'bg-red-200 text-red-700 cursor-not-allowed'
+                                  : 'bg-red-600 text-white hover:bg-red-700'
+                              }`}
+                            >
+                              {deletingId === booking.id ? 'Deleting...' : 'Delete'}
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -335,6 +370,71 @@ const AdminBookingsPage = () => {
           onClose={() => setReplyBooking(null)}
           onSent={refresh}
         />
+      )}
+
+      {/* Edit Booking Modal */}
+      {editingBooking && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-lg shadow-lg max-w-2xl w-full max-h-96 overflow-y-auto">
+            <div className="sticky top-0 bg-gray-50 px-6 py-4 border-b border-gray-200 flex justify-between items-center">
+              <h2 className="text-lg font-semibold text-gray-900">Edit Booking</h2>
+              <button
+                onClick={() => setEditingBooking(null)}
+                className="text-gray-400 hover:text-gray-600 text-2xl leading-none"
+              >
+                ×
+              </button>
+            </div>
+            <div className="p-6 space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700">Booking ID</label>
+                  <input type="text" value={`#${editingBooking.id}`} disabled className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-md bg-gray-50" />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700">User</label>
+                  <input type="text" value={editingBooking.userName} disabled className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-md bg-gray-50" />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700">Resource</label>
+                  <input type="text" value={editingBooking.resourceName} disabled className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-md bg-gray-50" />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700">Date</label>
+                  <input type="text" value={editingBooking.date} disabled className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-md bg-gray-50" />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700">Start Time</label>
+                  <input type="text" value={editingBooking.startTime} disabled className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-md bg-gray-50" />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700">End Time</label>
+                  <input type="text" value={editingBooking.endTime} disabled className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-md bg-gray-50" />
+                </div>
+                <div className="col-span-2">
+                  <label className="block text-sm font-medium text-gray-700">Purpose</label>
+                  <textarea value={editingBooking.purpose} disabled rows="2" className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-md bg-gray-50"></textarea>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700">Status</label>
+                  <input type="text" value={editingBooking.status} disabled className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-md bg-gray-50" />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700">Expected Attendees</label>
+                  <input type="text" value={editingBooking.expectedAttendees || '—'} disabled className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-md bg-gray-50" />
+                </div>
+              </div>
+              <div className="flex justify-end gap-3 pt-4 border-t border-gray-200 mt-6">
+                <button
+                  onClick={() => setEditingBooking(null)}
+                  className="px-4 py-2 rounded-md border border-gray-300 text-gray-700 hover:bg-gray-50"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );
