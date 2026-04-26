@@ -10,7 +10,6 @@
 # IDE
 .idea/
 *.iml
-.vscode/
 *.swp
 *.swo
 *~
@@ -24,7 +23,6 @@ Thumbs.db
 
 # Application
 uploads/
-.env
 application-local.properties
 
 # Build
@@ -32,3 +30,4 @@ target/
 build/
 node_modules/
 dist/
+config.bat
